@@ -1,0 +1,113 @@
+{
+  "format": "puddleworks.dev/outcome-spec/v1",
+  "request": {
+    "id": "64af58d7-64aa-4474-bb57-df40113073aa",
+    "title": "Newest package version past the age cooldown",
+    "initialDescription": "Queries npm or JSR for a package and returns the newest non-yanked version older than N days, and can flag unpinned specifiers.\n\nDredge found this in 2 agent sessions (Amp and Claude Code) and suggests a behavior named @puddleworks/registry-version-pin. Scores out of 10: swampability 7.5, fun 4.5, enterprisiness 6. Both pick an installable pin under the dependency-age policy..\n\nAmp (1):\n- https://ampcode.com/threads/T-01a1c106-bc74-7242-94e6-18811cdc577c\nClaude Code (1):\n- file:///Users/mellens/.claude/projects/-Users-mellens-Library-Application-Support-Claude-scratch-workspaces-96414815-d239-46d4-8217-cd0376c6198f-237172b9-2661-4170-960e-0c4f6cc928c7-scratch-2026-11-06-066e3f/edf18cba-9c83-484b-be0a-774771f31531.jsonl",
+    "currentProcess": "Done by hand in Amp and Claude Code sessions today. Commands seen:\n- npm view @anthropic-ai/sdk version\n- npm view @anthropic-ai/sdk time --json\n- V=$(curl -s https://jsr.io/@swamp-club/swamp-testing/meta.json | python3 -c 'import json,sys; print(json.load(sys.stdin)[\"latest\"])')\n- curl -s https://jsr.io/@swamp-club/swamp-testing/meta.json | python3 -c ' import json,sys from datetime import datetime,timezone,timedelta v=json.load(sys.stdin)[\"versions\"] cut=datetime.now(timezone.utc)-timedelta(days=2) ok=[(d[\"createdAt\"],k) for k,d in v.items() if not d.get(\"yanked\") and datet…\n- V=$(grep -oE '@swamp-club/swamp-testing@[0-9][^\"]*' deno.lock | head -1 | cut -d@ -f3)",
+    "url": "http://127.0.0.1:3002/requests/64af58d7-64aa-4474-bb57-df40113073aa"
+  },
+  "specification": {
+    "version": 1,
+    "problemStatement": "To pin a dependency under the rule that a release must be some days old before it is used, I look up an npm or JSR package's versions and their publish times by hand (npm view, curl of jsr.io meta.json and inline Python) and pick the newest one old enough. It is slow and easy to get wrong, for example by picking a yanked version.",
+    "desiredOutcome": "A swamp behavior, @puddleworks/registry-version-pin, that for one npm or JSR package returns the newest version that is not yanked or deprecated and was published at least N days ago, with its publish date, and the newest version overall when that is younger. A recipe answers \"newest npm anthropic-ai/sdk older than 2 days\" without calling a model.",
+    "scope": {
+      "in": [
+        "npm packages, scoped or not, read from the public npm registry",
+        "JSR packages (@scope/name), read from jsr.io's meta.json files",
+        "A cooldown of N whole days, 0 or more; publish time compared with now in UTC",
+        "Leaving out yanked JSR versions, deprecated npm versions and prereleases (anything with a - in the version)",
+        "The answer: the chosen version and its publish date, and the newest version overall with its date when it is younger than the cooldown"
+      ],
+      "out": [
+        "Changing any file: deno.json, package.json, lock files and import specifiers are not edited",
+        "Scanning a repository for unpinned specifiers (a separate request)",
+        "Private registries and registries other than npm and JSR",
+        "Vulnerability or licence checks"
+      ]
+    },
+    "constraints": [
+      "Read-only: it changes nothing but its own swamp data",
+      "Answered without calling any model",
+      "No credentials: public registry endpoints only"
+    ],
+    "assumptions": [
+      "The machine can reach registry.npmjs.org and jsr.io"
+    ],
+    "acceptanceCriteria": [
+      {
+        "id": "AC1",
+        "text": "Asked \"newest npm anthropic-ai/sdk older than 2 days\", it answers the newest non-deprecated, non-prerelease version of @anthropic-ai/sdk published at least 2 days ago, with its publish date"
+      },
+      {
+        "id": "AC2",
+        "text": "Asked \"newest jsr swamp-club/swamp-testing older than 7 days\", it answers the same for the JSR package @swamp-club/swamp-testing and never picks a yanked version"
+      },
+      {
+        "id": "AC3",
+        "text": "When the newest version is younger than the cooldown, the answer also names it and its date"
+      },
+      {
+        "id": "AC4",
+        "text": "When no version is old enough, the answer is \"No version is old enough yet.\""
+      },
+      {
+        "id": "AC5",
+        "text": "A package that does not exist is reported as not found, not as an error trace"
+      },
+      {
+        "id": "AC6",
+        "text": "It writes nothing outside swamp data"
+      }
+    ],
+    "recipe": {
+      "examples": [
+        {
+          "phrase": "newest npm anthropic-ai/sdk older than 2 days",
+          "answer": "The newest version of @anthropic-ai/sdk on npm published at least 2 days ago, with its date; and the newest version overall with its date if that is younger."
+        },
+        {
+          "phrase": "newest jsr swamp-club/swamp-testing older than 7 days",
+          "answer": "The newest non-yanked version of @swamp-club/swamp-testing on JSR published at least 7 days ago, with its date; and the newest overall if younger."
+        }
+      ],
+      "pieces": [
+        {
+          "name": "registry",
+          "shape": "word"
+        },
+        {
+          "name": "package",
+          "shape": "repo"
+        },
+        {
+          "name": "days",
+          "shape": "int"
+        }
+      ],
+      "whenEmpty": "No version is old enough yet.",
+      "candidateExtensions": []
+    },
+    "effects": {
+      "kind": "read",
+      "changes": []
+    }
+  },
+  "agreement": {
+    "agreedBy": {
+      "name": "Mark Ellens",
+      "email": ""
+    },
+    "agreedAt": "2026-11-30T15:45:10.866Z",
+    "specHash": "30eae9599acbf5b499eba5484418133ce4d264edb5c56cc81a09392e4d1b8657"
+  },
+  "participants": [
+    {
+      "role": "outcome_owner",
+      "name": "Mark Ellens",
+      "email": ""
+    }
+  ],
+  "openQuestions": [],
+  "exportedAt": "2026-12-10T12:38:30.313Z"
+}

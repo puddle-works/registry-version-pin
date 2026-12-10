@@ -77,3 +77,74 @@ It holds one puddle: one extension with one bounded purpose.
 
 [adr]: https://github.com/puddle-works/puddleworks-apps/blob/main/docs/adr/ADR-004-one-repo-per-puddle.md
 [ui]: https://github.com/puddle-works/puddleworks-capture/blob/main/docs/adr/ADR-006-preact-on-the-server.md
+
+<!-- BEGIN puddleworks-factory app section -->
+# registry-version-pin
+
+Newest package version past the age cooldown. Built by puddleworks-factory from the app spec `registry-version-pin`;
+the specification below was agreed before it was handed over.
+
+Spec: [where it was agreed](http://127.0.0.1:3002/requests/64af58d7-64aa-4474-bb57-df40113073aa), version 1, hash `30eae9599acbf5b499eba5484418133ce4d264edb5c56cc81a09392e4d1b8657`.
+
+## Bounded purpose
+
+For one npm or JSR package, return the newest version that is not yanked, deprecated or a prerelease and was published at least N days ago, with its publish date, and the newest version overall when that is younger.
+
+## Inputs (the run form)
+
+- `registry` (string, required) — Which registry to read: npm or jsr.
+- `package` (string, required) — The package name: scope/name with or without the leading @ (anthropic-ai/sdk, @swamp-club/swamp-testing), or a plain npm name. JSR packages are always scope/name.
+- `days` (integer, required) — The cooldown in whole days, 0 or more: a version must have been published at least this long ago, compared with now in UTC.
+
+## Settings (set once per model instance)
+
+None.
+
+## Output
+
+One result: the chosen version and its publish date; the newest version overall and its date when that is younger than the cooldown; the line "No version is old enough yet." when none qualifies; or a not-found message for a package that does not exist.
+
+## Out of scope
+
+- Changing any file: deno.json, package.json, lock files and import specifiers are not edited
+- Scanning a repository for unpinned specifiers (a separate request)
+- Private registries and registries other than npm and JSR
+- Vulnerability or licence checks
+
+Anything on this list, or anything beyond the purpose above, needs a new
+spec. Do not add it here, and do not add permissions or secrets the
+settings above do not name.
+
+## Finishing the draft
+
+1. Replace the `run` stub in `extensions/models/registry_version_pin.ts` with the
+   real behaviour. Keep the argument names: the workflow and the run form
+   depend on them.
+2. Give `ResultSchema.items` the shape of the output above, and add tests for
+   the behaviour to `extensions/models/registry_version_pin_test.ts`. Leave the
+   generated tests as they are: they stub `run`, so they keep passing. Tests
+   of the behaviour call `run` directly with working settings.
+3. If the tests need permissions (`--allow-read`, `--allow-net`, …), add the
+   same flags to the "Test it" command in `README.md` and to the test commands
+   in `.github/workflows/ci.yml`, and, if the repo has a `Makefile`, to its
+   `test` target.
+4. `deno check` and `deno test` must pass before review.
+
+A web UI is Preact rendered on the server, written with `h()` in `.ts`,
+because the swamp registry rejects `.tsx`. The Factory's viewer works this
+way.
+
+## Recipe
+
+These phrases were agreed for this app:
+
+- "newest npm anthropic-ai/sdk older than 2 days": The newest version of @anthropic-ai/sdk on npm published at least 2 days ago, with its date; and the newest version overall with its date if that is younger.
+- "newest jsr swamp-club/swamp-testing older than 7 days": The newest non-yanked version of @swamp-club/swamp-testing on JSR published at least 7 days ago, with its date; and the newest overall if younger.
+
+No recipe was drafted, so they don't reach it yet. The recipe's piece "registry" is a word, and the example phrases can't show which word it is, so the pattern has to be written by hand.
+
+If the app can answer them with one method after all, write
+`workflows/workflow-registry-version-pin-recipe.yaml` by hand, list it in `manifest.yaml` and
+label the manifest `puddlerouter-recipe`. Readiness then checks it.
+
+<!-- END puddleworks-factory app section -->

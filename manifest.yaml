@@ -1,0 +1,15 @@
+manifestVersion: 1
+name: "@puddleworks/registry-version-pin"
+version: "2026.12.10.1"
+description: "For one npm or JSR package, return the newest version that is not yanked, deprecated or a prerelease and was published at least N days ago, with its publish date, and the newest version overall when that is younger."
+repository: "https://github.com/puddle-works/registry-version-pin"
+license: MIT
+visibility: private
+additionalFiles:
+  - README.md
+  - LICENSE
+  - registry-version-pin.app-definition.json
+models:
+  - registry_version_pin.ts
+workflows:
+  - workflow-registry-version-pin.yaml
