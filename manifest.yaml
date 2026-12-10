@@ -13,3 +13,7 @@ models:
   - registry_version_pin.ts
 workflows:
   - workflow-registry-version-pin.yaml
+  - workflow-registry-version-pin-recipe.yaml
+labels:
+  - puddlerouter-recipe
+  - effects-read
