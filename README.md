@@ -60,7 +60,7 @@ Test it:
 ```bash
 DENO=$(swamp doctor extensions --json | jq -r '.denoPath')
 $DENO check extensions/models/registry_version_pin.ts
-$DENO test extensions/models/registry_version_pin_test.ts
+$DENO test --allow-read extensions/models/registry_version_pin_test.ts
 ```
 
 CI (`.github/workflows/ci.yml`) runs the tests and a publish dry run. The

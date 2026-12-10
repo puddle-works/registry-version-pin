@@ -199,8 +199,8 @@ Deno.test("AC1: npm gives the newest non-deprecated, non-prerelease version at l
   );
 });
 
-Deno.test("AC1: the leading @ is optional, and npm names are read case-blind", async () => {
-  for (const p of ["@anthropic-ai/sdk", "Anthropic-AI/SDK"]) {
+Deno.test("AC1: the leading @ is optional, and the registry name is read case-blind", async () => {
+  for (const p of ["@anthropic-ai/sdk", "anthropic-ai/sdk"]) {
     const { item, asked } = await one(
       { registry: "NPM", package: p, days: 2 },
       { [NPM_SDK]: npmSdk },
@@ -705,4 +705,111 @@ Deno.test("R2-P3: the recipe workflow has its own id, run limits, and the tag na
 Deno.test("the model takes no settings, as the app spec says", () => {
   assertEquals(Object.keys(GlobalArgsSchema.shape), []);
   assertEquals(model.globalArguments, GlobalArgsSchema);
+});
+
+// Review round 1.
+
+Deno.test("CR1: the README's test command has the permissions make test uses", async () => {
+  const readme = await Deno.readTextFile(
+    new URL("../../README.md", import.meta.url),
+  );
+  const make = await Deno.readTextFile(
+    new URL("../../Makefile", import.meta.url),
+  );
+  const flags = (line: string) =>
+    line.split(/\s+/).filter((w) => w.startsWith("--allow-")).sort();
+  const makeLine = make.split("\n").find((l) => l.includes("$(DENO) test"))!;
+  const readmeLines = readme.split("\n").filter((l) => /^\$DENO test /.test(l));
+  assert(readmeLines.length > 0, "README has no $DENO test line");
+  for (const l of readmeLines) assertEquals(flags(l), flags(makeLine), l);
+});
+
+Deno.test("CR2: npm names keep their case; JSR names are lower-cased", async () => {
+  const npm = await one(
+    { registry: "npm", package: "JSONStream", days: 0 },
+    {
+      "https://registry.npmjs.org/JSONStream": {
+        versions: { "1.3.5": {} },
+        time: { "1.3.5": "2018-11-01T00:00:00.000Z" },
+      },
+    },
+  );
+  assertEquals(npm.asked.map((a) => a.url), [
+    "https://registry.npmjs.org/JSONStream",
+  ]);
+  assertEquals([npm.item.package, npm.item.version], ["JSONStream", "1.3.5"]);
+  const jsr = await one(
+    { registry: "jsr", package: "Swamp-Club/Swamp-Testing", days: 7 },
+    { [JSR_TESTING]: jsrTesting },
+  );
+  assertEquals(jsr.asked.map((a) => a.url), [JSR_TESTING]);
+  assertEquals(jsr.item.package, "@swamp-club/swamp-testing");
+});
+
+Deno.test("CR3: a body that is not JSON, or that times out while read, fails with the one-line message", async () => {
+  const notJson = () =>
+    Promise.resolve(new Response("<html>oops</html>", { status: 200 }));
+  await assertRejects(
+    () =>
+      run({ registry: "npm", package: "a/b", days: 2 }, SETTINGS, {
+        fetch: notJson,
+        now: () => NOW,
+      }),
+    Error,
+    "npm answered with something that is not JSON for @a/b.",
+  );
+  const stalls = () =>
+    Promise.resolve(
+      new Response(
+        new ReadableStream({
+          pull(c) {
+            c.error(new DOMException("Signal timed out.", "TimeoutError"));
+          },
+        }),
+        { status: 200 },
+      ),
+    );
+  await assertRejects(
+    () =>
+      run({ registry: "jsr", package: "a/b", days: 2 }, SETTINGS, {
+        fetch: stalls,
+        now: () => NOW,
+      }),
+    Error,
+    "JSR did not answer within 8 seconds.",
+  );
+});
+
+Deno.test("CR4: the run method logs when it starts and what it answered", async () => {
+  using _run = stub(behaviour, "run", () =>
+    Promise.resolve([{
+      registry: "npm",
+      package: "@a/b",
+      found: true,
+      version: "1.0.0",
+      publishedAt: "2026-01-01T00:00:00.000Z",
+      newestVersion: null,
+      newestPublishedAt: null,
+      text: "@a/b on npm: 1.0.0, published 2026-01-01.",
+    }]));
+  const logs: Array<{ message: string; props?: Record<string, unknown> }> = [];
+  const args = RunArgsSchema.parse({
+    registry: "npm",
+    package: "a/b",
+    days: 2,
+  });
+  await model.methods.run.execute(args, {
+    globalArgs: SETTINGS,
+    logger: {
+      info: (message: string, props?: Record<string, unknown>) =>
+        logs.push({ message, props }),
+    },
+    writeResource: (_s, name) => Promise.resolve({ name }),
+  });
+  assertEquals(logs.length, 2);
+  assertEquals(logs[0].props, { registry: "npm", package: "a/b", days: 2 });
+  assertMatch(logs[0].message, /\{package\}/);
+  assertEquals(logs[1].props, {
+    text: "@a/b on npm: 1.0.0, published 2026-01-01.",
+  });
 });

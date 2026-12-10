@@ -82,7 +82,7 @@ export const TIMEOUT_MS = 8000;
 
 const DAY_MS = 86_400_000;
 const RELEASE = /^(\d+)\.(\d+)\.(\d+)(?:\+[0-9A-Za-z.-]+)?$/;
-const PART = /^[a-z0-9][a-z0-9._-]*$/;
+const PART = /^[a-z0-9][a-z0-9._-]*$/i;
 
 /** One version as a registry lists it. */
 export interface VersionInfo {
@@ -154,8 +154,9 @@ const LABEL: Record<Registry, string> = { npm: "npm", jsr: "JSR" };
 /** The package as `@scope/name` or a plain name, and its scope and name; null if it is no package name. */
 function normalise(
   input: string,
+  lowerCase: boolean,
 ): { shown: string; scope: string | null; name: string } | null {
-  const p = input.trim().toLowerCase();
+  const p = lowerCase ? input.trim().toLowerCase() : input.trim();
   const parts = p.replace(/^@/, "").split("/");
   if (parts.length > 2 || !parts.every((x) => PART.test(x))) return null;
   if (parts.length === 1) {
@@ -171,13 +172,32 @@ async function getJson(
   url: string,
   shown: string,
 ): Promise<unknown | null> {
-  let res: Response;
+  const label = LABEL[registry];
   try {
-    res = await fetch(url, {
+    const res = await fetch(url, {
       headers: { accept: "application/json" },
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
+    if (res.status === 404) {
+      await res.body?.cancel();
+      return null;
+    }
+    if (!res.ok) {
+      await res.body?.cancel();
+      throw new RegistryError(
+        `${label} answered HTTP ${res.status} for ${shown}.`,
+      );
+    }
+    const text = await res.text();
+    try {
+      return JSON.parse(text);
+    } catch {
+      throw new RegistryError(
+        `${label} answered with something that is not JSON for ${shown}.`,
+      );
+    }
   } catch (e) {
+    if (e instanceof RegistryError) throw new Error(e.message);
     if (
       e instanceof DOMException &&
       (e.name === "TimeoutError" || e.name === "AbortError")
@@ -194,18 +214,10 @@ async function getJson(
       }`,
     );
   }
-  if (res.status === 404) {
-    await res.body?.cancel();
-    return null;
-  }
-  if (!res.ok) {
-    await res.body?.cancel();
-    throw new Error(
-      `${LABEL[registry]} answered HTTP ${res.status} for ${shown}.`,
-    );
-  }
-  return await res.json();
 }
+
+/** A failure getJson has already put in one line. */
+class RegistryError extends Error {}
 
 type Obj = Record<string, unknown>;
 const isObj = (x: unknown): x is Obj =>
@@ -257,7 +269,8 @@ export async function run(
   const fetch = deps.fetch ?? globalThis.fetch;
   const now = (deps.now ?? Date.now)();
   const registry = args.registry.trim().toLowerCase();
-  const pkg = normalise(args.package);
+  // npm names are case-sensitive (JSONStream is not jsonstream); JSR's are lower case.
+  const pkg = normalise(args.package, registry === "jsr");
   const shown = pkg?.shown ?? args.package.trim();
   const item = (
     found: boolean,
@@ -322,6 +335,9 @@ export const behaviour = { run };
 
 interface MethodContext {
   globalArgs: GlobalArgs;
+  logger?: {
+    info: (message: string, properties?: Record<string, unknown>) => void;
+  };
   writeResource: (
     specName: string,
     name: string,
@@ -349,7 +365,18 @@ export const model = {
         "For one npm or JSR package, return the newest version that is not yanked, deprecated or a prerelease and was published at least N days ago, with its publish date, and the newest version overall when that is younger.",
       arguments: RunArgsSchema,
       execute: async (args: RunArgs, context: MethodContext) => {
+        context.logger?.info(
+          "Reading {package} on {registry}, cooldown {days} days",
+          {
+            registry: args.registry,
+            package: args.package,
+            days: args.days,
+          },
+        );
         const items = await behaviour.run(args, context.globalArgs);
+        context.logger?.info("Answered: {text}", {
+          text: items[0]?.text ?? "",
+        });
         const result: Result = { args, items, ranAt: new Date().toISOString() };
         const handle = await context.writeResource("result", "result", result);
         return { dataHandles: [handle] };
