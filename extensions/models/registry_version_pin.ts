@@ -20,9 +20,7 @@
 import { z } from "npm:zod@4";
 
 /** Settings fixed once per model instance by the builder, not the person running it. */
-export const GlobalArgsSchema = z.object({
-
-});
+export const GlobalArgsSchema = z.object({});
 /** The settings, as the run method receives them. */
 export type GlobalArgs = z.infer<typeof GlobalArgsSchema>;
 
@@ -41,13 +39,25 @@ export type RunArgs = z.infer<typeof RunArgsSchema>;
 
 /** One answer line, and the facts it was built from. Every run gives exactly one. */
 export const ItemSchema = z.object({
-  registry: z.string().describe("The registry read, npm or jsr (or the unknown name given)."),
-  package: z.string().describe("The package, as read: @scope/name, or a plain npm name."),
+  registry: z.string().describe(
+    "The registry read, npm or jsr (or the unknown name given).",
+  ),
+  package: z.string().describe(
+    "The package, as read: @scope/name, or a plain npm name.",
+  ),
   found: z.boolean().describe("False when the registry has no such package."),
-  version: z.string().nullable().describe("The chosen version: the newest usable one at least the cooldown old."),
-  publishedAt: z.string().nullable().describe("When the chosen version was published (ISO 8601, UTC)."),
-  newestVersion: z.string().nullable().describe("The newest usable version, only when it is not the chosen one."),
-  newestPublishedAt: z.string().nullable().describe("When the newest version was published (ISO 8601, UTC)."),
+  version: z.string().nullable().describe(
+    "The chosen version: the newest usable one at least the cooldown old.",
+  ),
+  publishedAt: z.string().nullable().describe(
+    "When the chosen version was published (ISO 8601, UTC).",
+  ),
+  newestVersion: z.string().nullable().describe(
+    "The newest usable version, only when it is not the chosen one.",
+  ),
+  newestPublishedAt: z.string().nullable().describe(
+    "When the newest version was published (ISO 8601, UTC).",
+  ),
   text: z.string().describe("The answer, as one line."),
 });
 /** One answer line. */
@@ -111,9 +121,16 @@ function compare(a: VersionInfo, b: VersionInfo): number {
  * (no prerelease), with a publish time, and not deprecated or yanked. Newest
  * is by semver, so a backport published later never counts as newer.
  */
-export function pick(versions: VersionInfo[], days: number, now: number): Picked {
+export function pick(
+  versions: VersionInfo[],
+  days: number,
+  now: number,
+): Picked {
   const usable = versions
-    .filter((v) => !v.withdrawn && release(v.version) && v.publishedAt && !Number.isNaN(Date.parse(v.publishedAt)))
+    .filter((v) =>
+      !v.withdrawn && release(v.version) && v.publishedAt &&
+      !Number.isNaN(Date.parse(v.publishedAt))
+    )
     .sort(compare);
   const cutoff = now - days * DAY_MS;
   const old = usable.filter((v) => Date.parse(v.publishedAt!) <= cutoff);
@@ -135,24 +152,47 @@ type Registry = "npm" | "jsr";
 const LABEL: Record<Registry, string> = { npm: "npm", jsr: "JSR" };
 
 /** The package as `@scope/name` or a plain name, and its scope and name; null if it is no package name. */
-function normalise(input: string): { shown: string; scope: string | null; name: string } | null {
+function normalise(
+  input: string,
+): { shown: string; scope: string | null; name: string } | null {
   const p = input.trim().toLowerCase();
   const parts = p.replace(/^@/, "").split("/");
   if (parts.length > 2 || !parts.every((x) => PART.test(x))) return null;
-  if (parts.length === 1) return p.startsWith("@") ? null : { shown: p, scope: null, name: p };
+  if (parts.length === 1) {
+    return p.startsWith("@") ? null : { shown: p, scope: null, name: p };
+  }
   return { shown: `@${parts[0]}/${parts[1]}`, scope: parts[0], name: parts[1] };
 }
 
 /** GET a registry document as JSON; null on 404. Other failures are thrown as one-line errors. */
-async function getJson(fetch: Fetch, registry: Registry, url: string, shown: string): Promise<unknown | null> {
+async function getJson(
+  fetch: Fetch,
+  registry: Registry,
+  url: string,
+  shown: string,
+): Promise<unknown | null> {
   let res: Response;
   try {
-    res = await fetch(url, { headers: { accept: "application/json" }, signal: AbortSignal.timeout(TIMEOUT_MS) });
+    res = await fetch(url, {
+      headers: { accept: "application/json" },
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
   } catch (e) {
-    if (e instanceof DOMException && (e.name === "TimeoutError" || e.name === "AbortError")) {
-      throw new Error(`${LABEL[registry]} did not answer within ${TIMEOUT_MS / 1000} seconds.`);
+    if (
+      e instanceof DOMException &&
+      (e.name === "TimeoutError" || e.name === "AbortError")
+    ) {
+      throw new Error(
+        `${LABEL[registry]} did not answer within ${
+          TIMEOUT_MS / 1000
+        } seconds.`,
+      );
     }
-    throw new Error(`Could not reach ${LABEL[registry]}: ${e instanceof Error ? e.message : String(e)}`);
+    throw new Error(
+      `Could not reach ${LABEL[registry]}: ${
+        e instanceof Error ? e.message : String(e)
+      }`,
+    );
   }
   if (res.status === 404) {
     await res.body?.cancel();
@@ -160,13 +200,16 @@ async function getJson(fetch: Fetch, registry: Registry, url: string, shown: str
   }
   if (!res.ok) {
     await res.body?.cancel();
-    throw new Error(`${LABEL[registry]} answered HTTP ${res.status} for ${shown}.`);
+    throw new Error(
+      `${LABEL[registry]} answered HTTP ${res.status} for ${shown}.`,
+    );
   }
   return await res.json();
 }
 
 type Obj = Record<string, unknown>;
-const isObj = (x: unknown): x is Obj => typeof x === "object" && x !== null && !Array.isArray(x);
+const isObj = (x: unknown): x is Obj =>
+  typeof x === "object" && x !== null && !Array.isArray(x);
 
 /** The versions an npm document lists, from its `versions` (never from `time`'s other keys); null if it has none. */
 function npmVersions(doc: unknown): VersionInfo[] | null {
@@ -174,8 +217,11 @@ function npmVersions(doc: unknown): VersionInfo[] | null {
   const time = isObj(doc.time) ? doc.time : {};
   return Object.entries(doc.versions).map(([version, meta]) => ({
     version,
-    publishedAt: typeof time[version] === "string" ? time[version] as string : null,
-    withdrawn: isObj(meta) && typeof meta.deprecated === "string" && meta.deprecated !== "",
+    publishedAt: typeof time[version] === "string"
+      ? time[version] as string
+      : null,
+    withdrawn: isObj(meta) && typeof meta.deprecated === "string" &&
+      meta.deprecated !== "",
   }));
 }
 
@@ -184,13 +230,17 @@ function jsrVersions(doc: unknown): VersionInfo[] | null {
   if (!isObj(doc) || !isObj(doc.versions)) return null;
   return Object.entries(doc.versions).map(([version, meta]) => ({
     version,
-    publishedAt: isObj(meta) && typeof meta.createdAt === "string" ? meta.createdAt : null,
+    publishedAt: isObj(meta) && typeof meta.createdAt === "string"
+      ? meta.createdAt
+      : null,
     withdrawn: isObj(meta) && meta.yanked === true,
   }));
 }
 
 const day = (iso: string) => new Date(iso).toISOString().slice(0, 10);
-const iso = (v: VersionInfo | null) => (v ? new Date(v.publishedAt!).toISOString() : null);
+const iso = (
+  v: VersionInfo | null,
+) => (v ? new Date(v.publishedAt!).toISOString() : null);
 
 /**
  * For one npm or JSR package, return the newest version that is not yanked, deprecated or a prerelease and was published at least N days ago, with its publish date, and the newest version overall when that is younger.
@@ -199,13 +249,21 @@ const iso = (v: VersionInfo | null) => (v ? new Date(v.publishedAt!).toISOString
  * `found: false`, never an error; a registry that fails or doesn't answer in
  * time fails the run with a one-line message.
  */
-export async function run(args: RunArgs, _settings: GlobalArgs, deps: Deps = {}): Promise<Item[]> {
+export async function run(
+  args: RunArgs,
+  _settings: GlobalArgs,
+  deps: Deps = {},
+): Promise<Item[]> {
   const fetch = deps.fetch ?? globalThis.fetch;
   const now = (deps.now ?? Date.now)();
   const registry = args.registry.trim().toLowerCase();
   const pkg = normalise(args.package);
   const shown = pkg?.shown ?? args.package.trim();
-  const item = (found: boolean, text: string, p: Picked = { chosen: null, newest: null }): Item => ({
+  const item = (
+    found: boolean,
+    text: string,
+    p: Picked = { chosen: null, newest: null },
+  ): Item => ({
     registry,
     package: shown,
     found,
@@ -215,27 +273,46 @@ export async function run(args: RunArgs, _settings: GlobalArgs, deps: Deps = {})
     newestPublishedAt: iso(p.newest),
     text,
   });
-  if (registry !== "npm" && registry !== "jsr") return [item(false, `Only npm and JSR are read, not ${registry}.`)];
+  if (registry !== "npm" && registry !== "jsr") {
+    return [item(false, `Only npm and JSR are read, not ${registry}.`)];
+  }
   const label = LABEL[registry];
   const notFound = () => [item(false, `${shown} was not found on ${label}.`)];
   if (!pkg || (registry === "jsr" && !pkg.scope)) return notFound();
 
   const url = registry === "npm"
-    ? `https://registry.npmjs.org/${pkg.scope ? `@${pkg.scope}%2f${pkg.name}` : pkg.name}`
+    ? `https://registry.npmjs.org/${
+      pkg.scope ? `@${pkg.scope}%2f${pkg.name}` : pkg.name
+    }`
     : `https://jsr.io/@${pkg.scope}/${pkg.name}/meta.json`;
   const doc = await getJson(fetch, registry, url, shown);
-  const versions = doc === null ? null : registry === "npm" ? npmVersions(doc) : jsrVersions(doc);
+  const versions = doc === null
+    ? null
+    : registry === "npm"
+    ? npmVersions(doc)
+    : jsrVersions(doc);
   if (!versions) return notFound();
 
   const p = pick(versions, args.days, now);
-  if (!p.newest) return [item(true, `${shown} on ${label} has no version that is not deprecated, yanked or a prerelease.`)];
-  if (!p.chosen) return [item(true, NONE_OLD_ENOUGH, { chosen: null, newest: p.newest })];
+  if (!p.newest) {
+    return [
+      item(
+        true,
+        `${shown} on ${label} has no version that is not deprecated, yanked or a prerelease.`,
+      ),
+    ];
+  }
+  if (!p.chosen) {
+    return [item(true, NONE_OLD_ENOUGH, { chosen: null, newest: p.newest })];
+  }
   const newer = p.newest.version !== p.chosen.version ? p.newest : null;
-  let text = `${shown} on ${label}: ${p.chosen.version}, published ${day(p.chosen.publishedAt!)}.`;
+  let text = `${shown} on ${label}: ${p.chosen.version}, published ${
+    day(p.chosen.publishedAt!)
+  }.`;
   if (newer) {
-    text += ` Newest is ${newer.version}, published ${day(newer.publishedAt!)}, younger than ${args.days} ${
-      args.days === 1 ? "day" : "days"
-    }.`;
+    text += ` Newest is ${newer.version}, published ${
+      day(newer.publishedAt!)
+    }, younger than ${args.days} ${args.days === 1 ? "day" : "days"}.`;
   }
   return [item(true, text, { chosen: p.chosen, newest: newer })];
 }
