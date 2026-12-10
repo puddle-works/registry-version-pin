@@ -701,3 +701,8 @@ Deno.test("R2-P3: the recipe workflow has its own id, run limits, and the tag na
     "registry",
   ]);
 });
+
+Deno.test("the model takes no settings, as the app spec says", () => {
+  assertEquals(Object.keys(GlobalArgsSchema.shape), []);
+  assertEquals(model.globalArguments, GlobalArgsSchema);
+});
