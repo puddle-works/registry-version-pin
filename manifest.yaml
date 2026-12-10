@@ -1,12 +1,19 @@
 manifestVersion: 1
-name: "@puddleworks/puddle-template"
-version: "2026.10.26.1"
-description: "Placeholder extension from the puddle template. Replaced by the puddle's own."
+name: "@puddleworks/registry-version-pin"
+version: "2026.12.10.1"
+description: "For one npm or JSR package, return the newest version that is not yanked, deprecated or a prerelease and was published at least N days ago, with its publish date, and the newest version overall when that is younger."
+repository: "https://github.com/puddle-works/registry-version-pin"
+license: MIT
 visibility: private
 additionalFiles:
   - README.md
   - LICENSE
+  - registry-version-pin.app-definition.json
 models:
-  - example.ts
+  - registry_version_pin.ts
 workflows:
-  - workflow-example.yaml
+  - workflow-registry-version-pin.yaml
+  - workflow-registry-version-pin-recipe.yaml
+labels:
+  - puddlerouter-recipe
+  - effects-read

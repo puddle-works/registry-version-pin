@@ -1,60 +1,68 @@
-# puddle-template
+# Newest package version past the age cooldown
 
-Template for a puddle repo ([ADR-004][adr]): one repo per puddle, created from
-this one. A repo made from it passes `make test` and a publish dry run before
-anything is written.
+For one npm or JSR package, return the newest version that is not yanked, deprecated or a prerelease and was published at least N days ago, with its publish date, and the newest version overall when that is younger.
 
-## What is in it
+## For the user
 
-| Path | What it is |
-|---|---|
-| `.swamp.yaml`, `.gitignore`, `CLAUDE.md` | Swamp repo files from `swamp repo init` |
-| `extensions/models/` | The puddle's extension and its tests. Ships with a placeholder `example.ts` |
-| `workflows/` | Swamp workflows. Each one needs a `workflow-*.yaml` file name, its own UUID `id`, and `maxReruns` and `maxWallClock` tags. swamp skips a file without the name or the id |
-| `manifest.yaml` | The extension's publish manifest (placeholder; `models:` lists bare file names) |
-| `contracts.ts` | Maps model instances that workflows read to the data they write |
-| `Makefile`, `puddle.mk` | `make test`, `contracts-check`, `guardrails-check`, `publish` |
-| `.github/workflows/ci.yml` | Tests plus the reusable checks and publish dry run from [puddle-tooling][tooling] |
-| `optional/launcher/` | Containerfile skeleton for a puddle that ships a launcher |
+Your builder will give you a one-line command to run it. It asks for the values below.
 
-## Make a puddle from it
+| What to enter | Kind | Default |
+|---|---|---|
+| Which registry to read: npm or jsr. | string | required |
+| The package name: scope/name with or without the leading @ (anthropic-ai/sdk, @swamp-club/swamp-testing), or a plain npm name. JSR packages are always scope/name. | string | required |
+| The cooldown in whole days, 0 or more: a version must have been published at least this long ago, compared with now in UTC. | integer | required |
 
-Click **Use this template** on GitHub, or:
+**Ask it in words.** With the router in your desk, either of these answers without calling a model:
 
-```sh
-gh repo create puddle-works/<slug> --template puddle-works/puddle-template --private
+- `newest npm anthropic-ai/sdk older than 2 days`
+- `newest jsr swamp-club/swamp-testing older than 7 days`
+
+Write the package as `scope/name`, without the `@`. "at least" works in place of "older than", and "show" or "what is the" may come first.
+
+**You get** one line, for example:
+
+```text
+@anthropic-ai/sdk on npm: 0.70.0, published 2026-12-07. Newest is 0.71.0, published 2026-12-09, younger than 2 days.
 ```
 
-Then replace the placeholders:
+Deprecated (npm), yanked (JSR) and prerelease versions are never picked. Versions are ordered by version number, so a backport published later never counts as newer. When versions exist but none is old enough the answer is "No version is old enough yet."; a package the registry does not have is reported as not found. It reads only registry.npmjs.org and jsr.io, needs no credentials, and changes nothing but its own swamp result.
 
-1. Rename the extension in `manifest.yaml`, `extensions/models/` and `contracts.ts`
-   (delete `example.ts`, its test and `workflows/workflow-example.yaml` once
-   yours exist).
-2. Rewrite this README and the puddle section of `CLAUDE.md`.
-3. Set `visibility:` in `manifest.yaml` (and `visibility:` in `ci.yml`). The repo's
-   visibility follows the extension's.
-4. Add the `SWAMP_API_KEY` and `SWAMP_SIGNIN_TOKEN` repository secrets (see
-   [puddle-tooling][tooling]) so the publish dry run can run.
-5. Run `swamp repo init --force --tool claude` so the repo gets its own `repoId`.
+**In full:** One result: the chosen version and its publish date; the newest version overall and its date when that is younger than the cooldown; the line "No version is old enough yet." when none qualifies; or a not-found message for a package that does not exist.
 
-## A web UI
+## For the builder
 
-A web UI is Preact rendered on the server, written with `h()` in `.ts`, because
-the swamp registry rejects `.tsx`. Capture's page works this way ([ADR-006][ui]).
+Built by puddleworks-factory from the app spec `registry-version-pin`.
+See [CLAUDE.md](CLAUDE.md) for the bounded purpose and what is out of scope.
 
-## Checks
+Spec: [where it was agreed](http://127.0.0.1:3002/requests/64af58d7-64aa-4474-bb57-df40113073aa), version 1, hash `30eae9599acbf5b499eba5484418133ce4d264edb5c56cc81a09392e4d1b8657`.
 
-```sh
-make test
-make contracts-check
-make guardrails-check
-make publish VISIBILITY=private DRY_RUN=1   # stops after the dry run
+- Extension: `@puddleworks/registry-version-pin` in `extensions/models/registry_version_pin.ts`
+- Entry point: workflow `@puddleworks/registry-version-pin` in
+  `workflows/workflow-registry-version-pin.yaml`
+- Recipe: workflow `@puddleworks/registry-version-pin-recipe` in
+  `workflows/workflow-registry-version-pin-recipe.yaml`
+- Delivery method: `packaged_script`
+
+Create the model instance the workflow runs:
+
+```bash
+swamp model create @puddleworks/registry-version-pin registry-version-pin-model
 ```
 
-`puddle.mk` fetches the checks from the puddle-tooling release named by
-`TOOLING_REF` (default `v0.1.1`). Move to a newer release by changing it there
-and the `@vX.Y.Z` and `tooling-ref` in `ci.yml` together.
+Run it:
 
-[adr]: https://github.com/puddle-works/puddleworks-apps/blob/main/docs/adr/ADR-004-one-repo-per-puddle.md
-[tooling]: https://github.com/puddle-works/puddle-tooling
-[ui]: https://github.com/puddle-works/puddleworks-capture/blob/main/docs/adr/ADR-006-preact-on-the-server.md
+```bash
+swamp workflow run @puddleworks/registry-version-pin --input registry=npm --input package=anthropic-ai/sdk --input days=2
+```
+
+Test it:
+
+```bash
+DENO=$(swamp doctor extensions --json | jq -r '.denoPath')
+$DENO check extensions/models/registry_version_pin.ts
+$DENO test --allow-read extensions/models/registry_version_pin_test.ts
+```
+
+CI (`.github/workflows/ci.yml`) runs the tests and a publish dry run. The
+dry run needs two repository secrets, `SWAMP_API_KEY` and
+`SWAMP_SIGNIN_TOKEN`: `swamp auth token create` prints both.

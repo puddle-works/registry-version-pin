@@ -1,0 +1,17 @@
+{"extension":"@puddleworks/registry-version-pin","version":"2026.12.10.1","reviewedAt":"2026-12-10T14:41:58Z","dimensions":[
+{"id":"credentials-secrets","verdict":"pass","note":"No settings, no secrets, no vault refs; public registry endpoints only."},
+{"id":"logging-quality","verdict":"issue","note":"CR4: run/execute logs nothing at the start or the finish; add context.logger.info with placeholders."},
+{"id":"error-handling","verdict":"issue","note":"404 means not found; other HTTP and network errors throw one-line messages before writeResource. CR3: res.json() is outside the try, so a timeout while the body is read, or a body that is not JSON, gives a raw error."},
+{"id":"testing-completeness","verdict":"issue","note":"36+1 tests cover success and failure paths with fake fetch and a fixed clock. CR1: the README 'Test it' command has no --allow-read, so 4 recipe tests fail (NotCapable)."},
+{"id":"idempotency-resilience","verdict":"pass","note":"Read-only; every run writes one new version of result; 8 s timeout per request."},
+{"id":"api-contracts","verdict":"issue","note":"The npm full document (time and deprecated) and JSR meta.json (createdAt and yanked) are read correctly, and the shapes are checked with isObj. CR2: npm names are lower-cased, so the mixed-case legacy package JSONStream reads the different package jsonstream."},
+{"id":"resource-management","verdict":"pass","note":"Response bodies cancelled on 404/non-ok; AbortSignal.timeout on every fetch; no files or handles."},
+{"id":"published-surface-hygiene","verdict":"pass","note":"README/LICENSE/app-definition hold no real infra ids; only the loopback spec URL 127.0.0.1:3002 (may trigger the IPv4 push warning, harmless)."},
+{"id":"schema-strictness","verdict":"pass","note":"z.object without passthrough for args, items and result; days int min 0."},
+{"id":"lifetime-gc","verdict":"pass","note":"result: lifetime infinite, garbageCollection 20."},
+{"id":"crud-completeness","verdict":"na","note":"Read-only query behavior; no managed resource lifecycle."},
+{"id":"preflight-checks","verdict":"na","note":"No mutating methods."},
+{"id":"instance-names","verdict":"pass","note":"One spec, one instance name 'result' per execution."},
+{"id":"data-access","verdict":"na","note":"Never reads stored state."},
+{"id":"version-upgrades","verdict":"na","note":"Initial version 2026.12.10.1, unpublished."}
+]}

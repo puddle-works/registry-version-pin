@@ -1,0 +1,74 @@
+{
+  "apiVersion": "puddleworks.dev/app-spec/v1",
+  "kind": "AppSpec",
+  "name": "registry-version-pin",
+  "title": "Newest package version past the age cooldown",
+  "specification": {
+    "purpose": "For one npm or JSR package, return the newest version that is not yanked, deprecated or a prerelease and was published at least N days ago, with its publish date, and the newest version overall when that is younger.",
+    "inputs": [
+      {
+        "name": "registry",
+        "type": "string",
+        "description": "Which registry to read: npm or jsr.",
+        "required": true
+      },
+      {
+        "name": "package",
+        "type": "string",
+        "description": "The package name: scope/name with or without the leading @ (anthropic-ai/sdk, @swamp-club/swamp-testing), or a plain npm name. JSR packages are always scope/name.",
+        "required": true
+      },
+      {
+        "name": "days",
+        "type": "integer",
+        "description": "The cooldown in whole days, 0 or more: a version must have been published at least this long ago, compared with now in UTC.",
+        "required": true
+      }
+    ],
+    "output": "One result: the chosen version and its publish date; the newest version overall and its date when that is younger than the cooldown; the line \"No version is old enough yet.\" when none qualifies; or a not-found message for a package that does not exist.",
+    "outOfScope": [
+      "Changing any file: deno.json, package.json, lock files and import specifiers are not edited",
+      "Scanning a repository for unpinned specifiers (a separate request)",
+      "Private registries and registries other than npm and JSR",
+      "Vulnerability or licence checks"
+    ],
+    "settings": [],
+    "recipe": {
+      "examples": [
+        {
+          "phrase": "newest npm anthropic-ai/sdk older than 2 days",
+          "answer": "The newest version of @anthropic-ai/sdk on npm published at least 2 days ago, with its date; and the newest version overall with its date if that is younger."
+        },
+        {
+          "phrase": "newest jsr swamp-club/swamp-testing older than 7 days",
+          "answer": "The newest non-yanked version of @swamp-club/swamp-testing on JSR published at least 7 days ago, with its date; and the newest overall if younger."
+        }
+      ],
+      "pieces": [
+        {
+          "name": "registry",
+          "shape": "word"
+        },
+        {
+          "name": "package",
+          "shape": "repo"
+        },
+        {
+          "name": "days",
+          "shape": "int"
+        }
+      ],
+      "whenEmpty": "No version is old enough yet."
+    },
+    "recordedBy": "Mark Ellens",
+    "recordedAt": "2026-11-30T15:45:10.866Z"
+  },
+  "delivery": {
+    "method": "packaged_script"
+  },
+  "source": {
+    "url": "http://127.0.0.1:3002/requests/64af58d7-64aa-4474-bb57-df40113073aa",
+    "version": 1,
+    "specHash": "30eae9599acbf5b499eba5484418133ce4d264edb5c56cc81a09392e4d1b8657"
+  }
+}

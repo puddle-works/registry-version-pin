@@ -1,0 +1,45 @@
+id: e24af7de-a5e8-4029-81b1-b03e79d836ff
+name: "@puddleworks/registry-version-pin"
+description: "For one npm or JSR package, return the newest version that is not yanked, deprecated or a prerelease and was published at least N days ago, with its publish date, and the newest version overall when that is younger."
+version: 1
+tags:
+  puddle: "true"
+  maxReruns: "5"
+  maxWallClock: "30m"
+
+inputs:
+  type: object
+  properties:
+    registry:
+      type: string
+      description: "Which registry to read: npm or jsr."
+    package:
+      type: string
+      description: "The package name: scope/name with or without the leading @ (anthropic-ai/sdk, @swamp-club/swamp-testing), or a plain npm name. JSR packages are always scope/name."
+    days:
+      type: integer
+      description: "The cooldown in whole days, 0 or more: a version must have been published at least this long ago, compared with now in UTC."
+  required:
+    - registry
+    - package
+    - days
+
+jobs:
+  - name: main
+    description: "Run registry-version-pin once with the user's inputs."
+    dependsOn: []
+    weight: 0
+    steps:
+      - name: run
+        description: "One result: the chosen version and its publish date; the newest version overall and its date when that is younger than the cooldown; the line \"No version is old enough yet.\" when none qualifies; or a not-found message for a package that does not exist."
+        dependsOn: []
+        weight: 0
+        allowFailure: false
+        task:
+          type: model_method
+          modelIdOrName: registry-version-pin-model
+          methodName: run
+          inputs:
+            registry: ${{ inputs.registry }}
+            package: ${{ inputs.package }}
+            days: ${{ inputs.days }}

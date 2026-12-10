@@ -1,0 +1,17 @@
+{"extension":"@puddleworks/registry-version-pin","version":"2026.12.10.1","reviewedAt":"2026-12-10T14:56:45Z","dimensions":[
+{"id":"credentials-secrets","verdict":"pass","note":"Carried from round 1: no settings, no secrets, no vault refs; public registry endpoints only. The new logs carry only registry, package, days and the answer line."},
+{"id":"logging-quality","verdict":"pass","note":"CR4 fixed: execute logs at info on entry ({package}, {registry}, {days}) and on completion ({text}) with structured placeholders; nothing sensitive; tested by 'CR4: the run method logs when it starts and what it answered'."},
+{"id":"error-handling","verdict":"pass","note":"CR3 fixed: the body is read with res.text() inside the try; a non-JSON body and a timeout while the body is read both fail with one-line messages before writeResource; 404 still means not found. Tested by 'CR3: ...'."},
+{"id":"testing-completeness","verdict":"pass","note":"CR1 fixed: README test command has --allow-read, and 'CR1: ...' keeps its flags equal to the Makefile's. make test at 5ebf0c0: 41 passed, 0 failed; new tests cover CR2-CR4."},
+{"id":"idempotency-resilience","verdict":"pass","note":"Carried from round 1: read-only; every run writes one new version of result; 8 s timeout per request (now also covers the body read)."},
+{"id":"api-contracts","verdict":"pass","note":"CR2 fixed: npm names keep their case (JSONStream reads /JSONStream); JSR names are lower-cased. Mixed-case scoped npm input now 404s and is reported as not found, which is true since npm names are case-sensitive. Document shapes still checked with isObj."},
+{"id":"resource-management","verdict":"pass","note":"Response bodies cancelled on 404/non-ok; other bodies fully read by res.text(); AbortSignal.timeout on every fetch; no files or handles."},
+{"id":"published-surface-hygiene","verdict":"pass","note":"Carried from round 1: README/LICENSE/app-definition hold no real infra ids; only the loopback spec URL 127.0.0.1:3002 (may trigger the IPv4 push warning, harmless). The README change adds only a flag."},
+{"id":"schema-strictness","verdict":"pass","note":"Carried from round 1: z.object without passthrough for args, items and result; days int min 0. Unchanged in this diff."},
+{"id":"lifetime-gc","verdict":"pass","note":"Carried from round 1: result: lifetime infinite, garbageCollection 20."},
+{"id":"crud-completeness","verdict":"na","note":"Carried from round 1: read-only query behavior; no managed resource lifecycle."},
+{"id":"preflight-checks","verdict":"na","note":"Carried from round 1: no mutating methods."},
+{"id":"instance-names","verdict":"pass","note":"Carried from round 1: one spec, one instance name 'result' per execution."},
+{"id":"data-access","verdict":"na","note":"Carried from round 1: never reads stored state."},
+{"id":"version-upgrades","verdict":"na","note":"Carried from round 1: initial version 2026.12.10.1, unpublished."}
+]}

@@ -1,0 +1,38 @@
+id: 24697d27-e936-4c9a-87ee-09112e5d09eb
+name: "@puddleworks/registry-version-pin-recipe"
+description: "Answer a phrase such as 'newest npm anthropic-ai/sdk older than 2 days' without calling a model."
+version: 1
+tags:
+  maxReruns: "3"
+  maxWallClock: "3m"
+  puddlerouterRecipe: '{"id":"registry-version-pin","extension":"@puddleworks/registry-version-pin","pattern":"^(?:show |what is the |what''s the )?newest (npm|jsr) ([\\w.-]+/[\\w.-]+) (?:older than|at least) (\\d{1,6}) days?(?: old)?(?: ?[?.!]+)?$","dataName":"result","inputs":{"registry":{"capture":1,"as":"word"},"package":{"capture":2,"as":"repo"},"days":{"capture":3,"as":"int"}},"each":{"path":"items","line":"{text}"},"template":"{lines}","empty":"No version is old enough yet.","source":{"url":"http://127.0.0.1:3002/requests/64af58d7-64aa-4474-bb57-df40113073aa","version":1}}'
+
+inputs:
+  type: object
+  properties:
+    registry:
+      type: string
+      description: "Which registry to read: npm or jsr."
+    package:
+      type: string
+      description: "The package name, scope/name."
+    days:
+      type: integer
+      description: "The cooldown in whole days, 0 or more."
+  required:
+    - registry
+    - package
+    - days
+
+jobs:
+  - name: main
+    steps:
+      - name: run
+        task:
+          type: model_method
+          modelIdOrName: registry-version-pin-model
+          methodName: run
+          inputs:
+            registry: ${{ inputs.registry }}
+            package: ${{ inputs.package }}
+            days: ${{ inputs.days }}
